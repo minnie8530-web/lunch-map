@@ -22,7 +22,8 @@
   /* 一般頁面讓整個網頁捲動，iPhone Safari 下方的網址列才會跟著縮小；
      找店頁（地圖）固定一個畫面高，用面板操作 */
   html { margin: 0; }
-  body { margin: 0; min-height: 100vh; min-height: 100dvh; }
+  /* 用「網址列縮起來時」的畫面高度當最小高度：內容很少的頁面也能往上滑一點，讓網址列縮小 */
+  body { margin: 0; min-height: 100vh; min-height: 100lvh; }
   body.lock { height: 100vh; height: 100dvh; overflow: hidden; }
   body {
     font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
@@ -155,24 +156,32 @@
     box-shadow: 0 0 0 6px rgba(47,111,237,.25);
   }
 
-  /* ---------- 底部導覽（手機） ---------- */
-  .bottomnav {
-    position: sticky; bottom: 0; z-index: 10;
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-    border-top: 1px solid var(--line); background: #fff;
-    padding-bottom: env(safe-area-inset-bottom);
+  /* ---------- 側欄選單（手機） ---------- */
+  .menu-btn {
+    width: 44px; height: 44px; flex-shrink: 0; border-radius: 999px; border: 2px solid var(--line); background: #fff;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
   }
-  .bottomnav a {
-    height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 500;
+  #drawerBackdrop { position: fixed; inset: 0; background: rgba(26,26,26,.35); z-index: 39; display: none; }
+  #drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; width: min(200px, 60vw);
+    background: #fff; border-radius: 24px 0 0 24px; box-shadow: -4px 0 24px rgba(0,0,0,.15);
+    padding: max(14px, env(safe-area-inset-top)) 14px 20px; display: flex; flex-direction: column; gap: 6px;
+    transform: translateX(105%); visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s;
   }
-  .bottomnav a svg { stroke: var(--muted); }
-  .bottomnav a[aria-current="page"] { color: var(--ink); font-weight: 700; }
-  .bottomnav a[aria-current="page"] svg { stroke: var(--ink); stroke-width: 2.6; }
+  body.drawer-open #drawerBackdrop { display: block; }
+  body.drawer-open #drawer { transform: none; visibility: visible; transition: transform .25s ease; }
+  .drawer-top { display: flex; align-items: center; justify-content: space-between; padding: 0 0 8px 8px; position: relative; height: 44px; }
+  .drawer-title { font-size: 15px; font-weight: 700; color: var(--muted); }
+  .drawer-top .close { position: static; }
+  #drawer a {
+    height: 52px; padding: 0 18px; border-radius: 999px; display: flex; align-items: center;
+    text-decoration: none; color: var(--ink); font-size: 17px; font-weight: 500;
+  }
+  #drawer a[aria-current="page"] { background: var(--yellow); font-weight: 700; }
 
   @media (min-width: 900px) {
     .topnav { display: flex; }
-    .bottomnav { display: none; }
+    .menu-btn { display: none; }
     #view-find { display: flex; }
     #listPane {
       position: static; order: 1; flex: 0 0 460px; transform: none !important;
@@ -244,6 +253,9 @@
     <a href="#fav" data-nav="fav">收藏</a>
     <a href="#about" data-nav="about">關於</a>
   </nav>
+  <button type="button" class="menu-btn" id="menuBtn" aria-label="開啟選單" aria-expanded="false" aria-controls="drawer">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
 </header>
 <p id="notice" role="status"></p>
 
@@ -316,15 +328,19 @@
   </div>
 </section>
 
-<nav class="bottomnav" aria-label="主要頁面">
-  <a href="#home" data-nav="home">
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>首頁</a>
-  <a href="#find" data-nav="find">
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>找店</a>
-  <a href="#fav" data-nav="fav">
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>收藏</a>
-  <a href="#about" data-nav="about">
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>關於</a>
+<!-- 側欄選單（手機）：按右上角三條線打開 -->
+<div id="drawerBackdrop"></div>
+<nav id="drawer" aria-label="主要頁面" aria-hidden="true">
+  <div class="drawer-top">
+    <span class="drawer-title">選單</span>
+    <button type="button" class="close" id="drawerClose" aria-label="關閉選單">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <a href="#home" data-nav="home" tabindex="-1">首頁</a>
+  <a href="#find" data-nav="find" tabindex="-1">找店</a>
+  <a href="#fav" data-nav="fav" tabindex="-1">收藏</a>
+  <a href="#about" data-nav="about" tabindex="-1">關於</a>
 </nav>
 
 <div id="backdrop"></div>
@@ -762,6 +778,24 @@ function closeSheet() {
 $("backdrop").addEventListener("click", closeSheet);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && document.body.classList.contains("sheet-open")) closeSheet();
+});
+
+/* ======================================================
+   側欄選單
+   ====================================================== */
+function setDrawer(open) {
+  document.body.classList.toggle("drawer-open", open);
+  $("menuBtn").setAttribute("aria-expanded", open ? "true" : "false");
+  $("drawer").setAttribute("aria-hidden", open ? "false" : "true");
+  $("drawer").querySelectorAll("a").forEach((a) => { a.tabIndex = open ? 0 : -1; });
+  if (open) $("drawerClose").focus();
+}
+$("menuBtn").addEventListener("click", () => setDrawer(true));
+$("drawerClose").addEventListener("click", () => { setDrawer(false); $("menuBtn").focus(); });
+$("drawerBackdrop").addEventListener("click", () => setDrawer(false));
+$("drawer").querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setDrawer(false)));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.body.classList.contains("drawer-open")) { setDrawer(false); $("menuBtn").focus(); }
 });
 
 /* ======================================================
