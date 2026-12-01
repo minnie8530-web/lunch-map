@@ -24,6 +24,8 @@
   /* 一般頁面讓整個網頁捲動，iPhone Safari 下方的網址列才會跟著縮小；
      找店頁（地圖）固定一個畫面高，用面板操作 */
   html { margin: 0; }
+  /* 找店頁：滑到頂端再往下拉時，不要讓整個頁面（含頂部）跟著彈動 */
+  html.no-bounce, html.no-bounce body { overscroll-behavior-y: none; }
   /* 用「網址列縮起來時」的畫面高度當最小高度：內容很少的頁面也能往上滑一點，讓網址列縮小 */
   body { margin: 0; min-height: 100vh; min-height: 100lvh; }
   body.lock { height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); overflow: hidden; }
@@ -920,6 +922,7 @@ function route() {
   currentView = VIEWS.includes(v) ? v : "home";
   VIEWS.forEach((name) => { $("view-" + name).hidden = name !== currentView; });
   document.body.classList.toggle("lock", currentView === "find" && isWide());
+  document.documentElement.classList.toggle("no-bounce", currentView === "find");
   window.scrollTo(0, 0);
   document.querySelectorAll("[data-nav]").forEach((a) => {
     if (a.dataset.nav === currentView) a.setAttribute("aria-current", "page");
