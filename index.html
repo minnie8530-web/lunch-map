@@ -24,7 +24,7 @@
   html { margin: 0; }
   /* 用「網址列縮起來時」的畫面高度當最小高度：內容很少的頁面也能往上滑一點，讓網址列縮小 */
   body { margin: 0; min-height: 100vh; min-height: 100lvh; }
-  body.lock { height: 100vh; height: 100dvh; overflow: hidden; }
+  body.lock { height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); overflow: hidden; }
   body {
     font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
     color: var(--ink); background: var(--bg);
@@ -136,7 +136,7 @@
   /* 清單面板裡的店家詳情（手機）：和清單共用同一個面板 */
   #detailScroll {
     flex: 1; min-height: 0; overflow-y: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-    padding: 4px 20px max(28px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px;
+    padding: 4px 20px calc(48px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px;
   }
   #listPane[data-state="full"] #detailScroll { overflow-y: auto; }
   #listPane[data-mode="detail"] .panel-head, #listPane[data-mode="detail"] #listScroll { display: none; }
@@ -218,7 +218,7 @@
   #backdrop { position: fixed; inset: 0; background: rgba(26,26,26,.45); display: none; z-index: 20; }
   #sheet {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
-    height: calc(100vh - 72px); height: calc(100dvh - 72px);
+    height: calc(100vh - 72px); height: calc(100dvh - 72px); height: calc(var(--app-h, 100dvh) - 72px);
     overflow-y: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
     margin: 0 auto; max-width: 520px;
     background: #fff; border-radius: 28px 28px 0 0; box-shadow: 0 -4px 24px rgba(0,0,0,.18);
@@ -241,7 +241,8 @@
     cursor: pointer; display: flex; align-items: center; justify-content: center;
   }
   .sheet-name { font-size: 26px; font-weight: 700; line-height: 1.25; margin: 0; }
-  .head-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .head-row { display: flex; align-items: center; gap: 10px; }
+  .head-row .sheet-name { min-width: 0; }
   .box { background: var(--card); border-radius: var(--radius); padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
   .label { font-size: 14px; font-weight: 700; color: var(--ink-2); }
   .text { font-size: 17px; font-weight: 500; line-height: 1.6; margin: 2px 0 0; }
@@ -255,6 +256,15 @@
   .btn.primary { background: var(--ink); color: #fff; }
   .btn.secondary { background: #fff; color: var(--ink); }
   .btn.yellow { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
+  .btn.line { background: #06C755; border-color: #06C755; color: var(--ink); }
+  .heart {
+    width: 44px; height: 44px; margin-left: auto; flex-shrink: 0; border-radius: 999px;
+    border: 2px solid var(--line); background: #fff; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .heart svg path { fill: none; stroke: var(--ink); }
+  .heart[aria-pressed="true"] { border-color: #F4C7CB; background: #FFF1F2; }
+  .heart[aria-pressed="true"] svg path { fill: #E5484D; stroke: #E5484D; }
   .btn.soft { background: #fff; color: var(--ink); border-color: var(--line); }
   .btn.soft[aria-pressed="true"] { background: var(--yellow); border-color: var(--yellow); }
   .btn .sub { font-weight: 500; }
@@ -686,6 +696,25 @@ function selectShop(key, { from }) {
    ====================================================== */
 let lastFocus = null;
 
+/* 收藏：圓形愛心按鈕，和收藏頁連動 */
+function makeHeart(s) {
+  const b = el("button", "heart");
+  b.type = "button";
+  b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-9.2-9.1C1.7 7.8 3.6 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.4 0 5.3 3.3 4.2 6.4C19.5 15.4 12 20 12 20z"/></svg>';
+  const sync = () => {
+    const on = favorites.has(s.key);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.setAttribute("aria-label", on ? "取消收藏" : "收藏這家店");
+  };
+  b.addEventListener("click", () => {
+    favorites.has(s.key) ? favorites.delete(s.key) : favorites.add(s.key);
+    saveFavorites(); sync();
+    if (currentView === "fav") renderFavorites();
+  });
+  sync();
+  return b;
+}
+
 /* 把店家詳情的內容放進 box；topRow 是最上面那一列（把手、關閉或返回） */
 function fillDetail(box, s, topRow, withId) {
   const headWrap = el("div", "sheet-head");
@@ -698,6 +727,7 @@ function fillDetail(box, s, topRow, withId) {
   if (withId) h.id = "sheetName";
   hr.append(h);
   if (s.recommended) hr.append(el("span", "badge", "推薦"));
+  hr.append(makeHeart(s));
   head.append(hr, el("span", "meta", [distanceText(s), s.price].filter(Boolean).join(" · ")));
   if (s.tags.length || s.warns.length) {
     const tags = el("div", "tags");
@@ -718,11 +748,11 @@ function fillDetail(box, s, topRow, withId) {
   // 按鈕：LINE → 網頁 → 電話，第一個有的當主按鈕
   const actions = el("div", "actions");
   const links = [];
-  if (s.line) links.push({ href: s.line, text: "LINE 預訂", ext: true });
+  if (s.line) links.push({ href: s.line, text: "LINE 預訂", ext: true, line: true });
   if (s.web) links.push({ href: s.web, text: "預訂／點餐網頁", ext: true });
   if (s.phone) links.push({ href: "tel:" + s.phone, text: links.length ? "打電話" : "打電話預訂", sub: phoneDisplay(s.phone) });
   links.forEach((l, i) => {
-    const a = el("a", "btn " + (i === 0 ? "primary" : "secondary"));
+    const a = el("a", "btn " + (l.line ? "line" : i === 0 ? "primary" : "secondary"));
     a.href = l.href;
     if (l.ext) { a.target = "_blank"; a.rel = "noopener"; }
     a.append(el("span", null, l.text));
@@ -739,20 +769,6 @@ function fillDetail(box, s, topRow, withId) {
   mapRow.append(g, nav);
   actions.append(mapRow);
 
-  const fav = el("button", "btn soft");
-  fav.type = "button";
-  const setFav = () => {
-    const on = favorites.has(s.key);
-    fav.textContent = on ? "已收藏" : "收藏";
-    fav.setAttribute("aria-pressed", on ? "true" : "false");
-  };
-  fav.addEventListener("click", () => {
-    favorites.has(s.key) ? favorites.delete(s.key) : favorites.add(s.key);
-    saveFavorites(); setFav();
-    if (currentView === "fav") renderFavorites();
-  });
-  setFav();
-  actions.append(fav);
   box.append(actions);
 
   const info = el("div", "box");
@@ -850,6 +866,20 @@ function closeSheet() {
 $("backdrop").addEventListener("click", closeSheet);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && document.body.classList.contains("sheet-open")) closeSheet();
+});
+
+/* ======================================================
+   用「實際看得到的畫面高度」排版：避免 iPhone Safari 下方的網址列蓋住面板底部
+   ====================================================== */
+function setAppHeight() {
+  const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  document.documentElement.style.setProperty("--app-h", Math.round(h) + "px");
+}
+setAppHeight();
+window.addEventListener("resize", setAppHeight);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", () => {
+  setAppHeight();
+  window.dispatchEvent(new Event("resize"));   // 讓面板依新的高度重新定位
 });
 
 /* ======================================================
