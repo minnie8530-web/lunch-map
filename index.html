@@ -2,68 +2,203 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>午餐地圖｜南京復興</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --ink: #1e2a2d;
-    --paper: #f6f7f4;
-    --bar: #1d4e5a;
-    --bar-text: #f6f7f4;
-    --muted: #5b6b6f;
-    --warn-bg: #fff4d6;
-    --warn-text: #5c4400;
+    --bg: #FFFFFF;
+    --card: #FAF6EC;
+    --ink: #1A1A1A;
+    --ink-2: #3D3932;
+    --muted: #5F5A50;
+    --line: #EFE8D6;
+    --yellow: #FFD23F;
+    --orange: #F7A24C;
+    --radius: 28px;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body {
-    display: flex; flex-direction: column;
     font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
-    color: var(--ink); background: var(--paper);
+    color: var(--ink); background: var(--bg);
+    display: flex; flex-direction: column;
   }
+  button { font-family: inherit; color: inherit; }
+
+  /* ---------- 頂部 ---------- */
   header {
-    background: var(--bar); color: var(--bar-text);
-    padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top));
-    display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+    padding: 16px 20px 12px; padding-top: max(16px, env(safe-area-inset-top));
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    border-bottom: 1px solid var(--line);
   }
-  header h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
-  header p { margin: 0; font-size: 0.875rem; opacity: 0.85; }
+  header h1 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.2; }
+  header p { margin: 2px 0 0; font-size: 15px; font-weight: 500; color: var(--ink-2); }
+  .seg { display: flex; background: var(--card); border-radius: 999px; padding: 4px; flex-shrink: 0; }
+  .seg button {
+    height: 40px; padding: 0 16px; border: none; border-radius: 999px; background: transparent;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
   #notice {
-    display: none; padding: 8px 16px; font-size: 0.875rem;
-    background: var(--warn-bg); color: var(--warn-text);
+    display: none; margin: 0; padding: 10px 20px; font-size: 14px; font-weight: 500;
+    background: var(--yellow); color: var(--ink);
   }
-  #map { flex: 1; min-height: 0; }
-  .info { max-width: 220px; line-height: 1.5; color: var(--ink); }
-  .info strong { display: block; font-size: 1rem; }
-  .info span { color: var(--muted); font-size: 0.875rem; }
+
+  /* ---------- 主畫面：手機切換，桌機並排 ---------- */
+  main { flex: 1; min-height: 0; display: flex; }
+  #listPane { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  #mapPane { flex: 1; display: none; }
+  #map { width: 100%; height: 100%; }
+  body.show-map #listPane { display: none; }
+  body.show-map #mapPane { display: block; }
+
+  @media (min-width: 900px) {
+    .seg { display: none; }
+    #listPane { flex: 0 0 440px; display: block !important; border-right: 1px solid var(--line); }
+    #mapPane { display: block !important; }
+  }
+
+  .list-head {
+    padding: 14px 20px 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 15px; font-weight: 500; color: var(--ink-2);
+  }
+  .locate {
+    height: 40px; padding: 0 14px; border: 2px solid var(--line); border-radius: 999px; background: #fff;
+    font-size: 14px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+  }
+  #list { list-style: none; margin: 0; padding: 8px 16px 32px; display: flex; flex-direction: column; gap: 10px; }
+
+  /* ---------- 店家卡片 ---------- */
+  .card {
+    width: 100%; text-align: left; cursor: pointer;
+    background: var(--card); border: 2px solid transparent; border-radius: var(--radius);
+    padding: 18px 20px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .card.is-active { border-color: var(--ink); }
+  .card:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .row1 { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .name { font-size: 21px; font-weight: 700; line-height: 1.3; }
+  .meta { font-size: 16px; font-weight: 500; color: var(--ink-2); }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag {
+    font-size: 14px; font-weight: 700; line-height: 1.4; border-radius: 999px; padding: 3px 11px;
+    background: #fff; border: 1.5px solid var(--ink);
+  }
+  .tag.warn { background: var(--yellow); border-color: var(--yellow); padding: 3px 12px; }
+  .badge {
+    flex-shrink: 0; font-size: 15px; font-weight: 700; border-radius: 999px; padding: 4px 14px;
+    background: var(--orange); color: var(--ink);
+  }
+
+  /* ---------- 地圖標記 ---------- */
+  .pin {
+    min-width: 30px; height: 30px; padding: 0 8px; border-radius: 999px;
+    background: #fff; border: 2px solid var(--ink);
+    display: flex; align-items: center; justify-content: center;
+    font: 700 13px "Noto Sans TC", sans-serif; color: var(--ink);
+    box-shadow: 0 1px 3px rgba(0,0,0,.25);
+  }
+  .pin.rec { background: var(--orange); }
+  .pin.is-active { background: var(--ink); color: #fff; transform: scale(1.15); }
+
+  /* ---------- 店家詳情（底部抽屜） ---------- */
+  #backdrop {
+    position: fixed; inset: 0; background: rgba(26,26,26,.45); display: none; z-index: 20;
+  }
+  #sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
+    max-height: 88vh; overflow-y: auto; margin: 0 auto; max-width: 520px;
+    background: #fff; border-radius: 28px 28px 0 0;
+    padding: 10px 20px max(28px, env(safe-area-inset-bottom));
+    display: none; flex-direction: column; gap: 16px;
+  }
+  body.sheet-open #backdrop { display: block; }
+  body.sheet-open #sheet { display: flex; }
+  .sheet-top { position: relative; height: 24px; display: flex; justify-content: center; align-items: center; }
+  .handle { width: 40px; height: 5px; border-radius: 3px; background: #D6CFBF; }
+  .close {
+    position: absolute; right: -8px; top: -6px; width: 44px; height: 44px; border: none; background: none;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .sheet-name { font-size: 26px; font-weight: 700; line-height: 1.25; margin: 0; }
+  .head-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .box { background: var(--card); border-radius: var(--radius); padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .label { font-size: 14px; font-weight: 700; color: var(--ink-2); }
+  .text { font-size: 17px; font-weight: 500; line-height: 1.6; margin: 2px 0 0; }
+  .dish { font-size: 18px; font-weight: 700; line-height: 1.5; margin: 2px 0 0; }
+  .actions { display: flex; flex-direction: column; gap: 10px; }
+  .btn {
+    min-height: 50px; border-radius: 999px; padding: 6px 20px; text-decoration: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    font-size: 16px; font-weight: 700; border: 2px solid var(--ink);
+  }
+  .btn.primary { background: var(--ink); color: #fff; }
+  .btn.secondary { background: #fff; color: var(--ink); }
+  .btn.soft { background: #fff; color: var(--ink); border-color: var(--line); }
+  .btn .sub { font-weight: 500; }
+  .kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 16px; font-weight: 500; }
+  .kv > span:first-child { color: var(--ink-2); flex-shrink: 0; }
+  .pays { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  .pay { font-size: 14px; border-radius: 999px; padding: 3px 10px; }
+  .pay.yes { background: var(--orange); font-weight: 700; }
+  .pay.no, .pay.unknown { border: 1.5px dashed #B8B0A0; color: var(--muted); font-weight: 500; }
 </style>
 </head>
 <body>
 <header>
-  <h1>午餐地圖</h1>
-  <p id="subtitle">南京復興站周邊</p>
+  <div>
+    <h1>午餐地圖</h1>
+    <p id="subtitle">南京復興站周邊</p>
+  </div>
+  <div class="seg" role="group" aria-label="切換清單或地圖">
+    <button type="button" id="btnList" aria-pressed="true">清單</button>
+    <button type="button" id="btnMap" aria-pressed="false">地圖</button>
+  </div>
 </header>
-<div id="notice" role="status"></div>
-<div id="map" aria-label="午餐地圖"></div>
+<p id="notice" role="status"></p>
+
+<main>
+  <section id="listPane" aria-label="店家清單">
+    <div class="list-head">
+      <span id="countText"></span>
+      <button type="button" class="locate" id="btnLocate">用我的位置</button>
+    </div>
+    <ul id="list"></ul>
+  </section>
+  <section id="mapPane"><div id="map" aria-label="午餐地圖"></div></section>
+</main>
+
+<div id="backdrop"></div>
+<section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetName"></section>
 
 <script>
-/* ---------- 設定：只需要改這三個地方 ---------- */
-const MAPS_API_KEY = "AIzaSyB5DvnQidB-X1zV7Gh7j-qIyBlKLXfFnCw";
-// 試算表「發布到網路」的 CSV 網址。留空 = 使用下面 3 個寫死的標記
-const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTHXMCB1Uc1Iu4SnrCR7gCiDIDCGDbSpQOvpWSIaswiFLe4LVmTfVZh4s7693nPKuYtuRehhuUFX2h7/pub?gid=1285533866&single=true&output=csv";
-const CENTER = { lat: 25.0520, lng: 121.5455 }; // 南京復興站周邊（松山區）
-const ZOOM = 16;
+/* ======================================================
+   設定：金鑰與試算表網址
+   ====================================================== */
+const MAPS_API_KEY  = "AIzaSyB5DvnQidB-X1zV7Gh7j-qIyBlKLXfFnCw";
+const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTHXMCB1Uc1Iu4SnrCR7gCiDIDCGDbSpQOvpWSIaswiFLe4LVmTfVZh4s7693nPKuYtuRehhuUFX2h7/pub?gid=1285533866&single=true&output=csv";   // 試算表「發布到網路」的 CSV 網址
 
-/* ---------- 寫死的 3 個標記（階段一） ---------- */
-const HARDCODED_SHOPS = [
-  { name: "金福越式河粉 台北慶城店", cuisine: "越式", lat: 25.052685, lng: 121.546841 },
-  { name: "睡男孩-握飯糰",           cuisine: "日式", lat: 25.053148, lng: 121.547395 },
-  { name: "碰麵麵食館（南京店）",     cuisine: "中式", lat: 25.050026, lng: 121.544900 }
+/* 其他設定 */
+const CENTER  = { lat: 25.0520, lng: 121.5455 };  // 地圖中心
+const ZOOM    = 16;
+const STATION = { lat: 25.052116, lng: 121.544034, name: "南京復興站" }; // 沒有定位時，用這裡算距離
+
+/* 寫死的 3 家範例（讀不到試算表時使用） */
+const SAMPLE_SHOPS = [
+  { name: "金福越式河粉 台北慶城店", cuisine: "越式", lat: "25.052685", lng: "121.546841" },
+  { name: "睡男孩-握飯糰", cuisine: "日式", lat: "25.053148", lng: "121.547395" },
+  { name: "碰麵麵食館（南京店）", cuisine: "中式", lat: "25.050026", lng: "121.544900" }
 ];
 
+/* ======================================================
+   工具
+   ====================================================== */
 const $ = (id) => document.getElementById(id);
+const clean = (v) => (v == null ? "" : String(v).trim());
+const splitMulti = (v) => clean(v).split(/[,，、]/).map((s) => s.trim()).filter(Boolean);
 
 function showNotice(text) {
   const el = $("notice");
@@ -71,7 +206,45 @@ function showNotice(text) {
   el.style.display = "block";
 }
 
-/* 把 CSV 文字轉成二維陣列（支援引號與欄位內的逗號） */
+/* 建立元素：el("span", "tag", "文字")，文字一律用 textContent，避免試算表內容被當成 HTML */
+function el(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+/* 只接受 http(s) 連結，其他一律不放 */
+function safeUrl(u) {
+  try {
+    const url = new URL(clean(u));
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+  } catch (e) { return ""; }
+}
+
+/* 電話：試算表存 10 碼純數字；如果開頭的 0 被吃掉，補回來 */
+function phoneDigits(v) {
+  let d = clean(v).replace(/\D/g, "");
+  if (d.length === 9 && (d[0] === "2" || d[0] === "9")) d = "0" + d;
+  return d.length >= 9 ? d : "";
+}
+function phoneDisplay(d) {
+  if (/^09\d{8}$/.test(d)) return d.slice(0, 4) + "-" + d.slice(4, 7) + "-" + d.slice(7);
+  if (/^02\d{8}$/.test(d)) return d.slice(0, 2) + "-" + d.slice(2, 6) + "-" + d.slice(6);
+  return d;
+}
+
+/* 兩點直線距離（公尺） */
+function distanceM(a, b) {
+  const R = 6371000, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+/* 步行分鐘：直線距離 × 1.3（街道繞路）÷ 每分鐘 75 公尺 */
+const walkMin = (m) => Math.max(1, Math.round((m * 1.3) / 75));
+
+/* CSV 轉二維陣列（支援引號與欄位內逗號） */
 function parseCSV(text) {
   const rows = []; let row = [], cell = "", quoted = false;
   for (let i = 0; i < text.length; i++) {
@@ -91,73 +264,343 @@ function parseCSV(text) {
   return rows;
 }
 
-/* 從試算表 CSV 讀取店家：用標題列的欄位代號找欄位 */
-async function loadShopsFromSheet(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error("HTTP " + res.status);
-  const rows = parseCSV(await res.text());
-  const head = rows[0].map((h) => h.trim());
-  const col = (k) => head.indexOf(k);
-  const [iName, iCuisine, iLat, iLng] = ["name", "cuisine", "lat", "lng"].map(col);
-  if ([iName, iCuisine, iLat, iLng].includes(-1)) throw new Error("找不到 name / cuisine / lat / lng 欄位");
-  return rows.slice(1)
-    .map((r) => ({ name: (r[iName] || "").trim(), cuisine: (r[iCuisine] || "").trim(),
-                   lat: parseFloat(r[iLat]), lng: parseFloat(r[iLng]) }))
-    .filter((s) => s.name && Number.isFinite(s.lat) && Number.isFinite(s.lng));
+/* 用標題列的欄位代號讀成物件陣列；name、lat、lng 必須有 */
+function rowsToObjects(rows) {
+  const head = rows[0].map((h) => clean(h));
+  for (const k of ["name", "lat", "lng"]) {
+    if (!head.includes(k)) throw new Error("找不到欄位 " + k);
+  }
+  return rows.slice(1).map((r) => {
+    const o = {};
+    head.forEach((h, i) => { if (h) o[h] = clean(r[i]); });
+    return o;
+  });
 }
 
-/* 資訊視窗內容：用 DOM 組合，避免試算表內容被當成 HTML 執行 */
-function infoContent(shop) {
-  const box = document.createElement("div");
-  box.className = "info";
-  const name = document.createElement("strong");
-  name.textContent = shop.name;
-  const type = document.createElement("span");
-  type.textContent = shop.cuisine || "類型未填";
-  box.append(name, type);
-  return box;
+/* ======================================================
+   把試算表一列整理成網站要用的店家資料
+   ====================================================== */
+function toShop(o, index) {
+  const lat = parseFloat(o.lat), lng = parseFloat(o.lng);
+  if (!clean(o.name) || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+
+  const staple = splitMulti(o.staple);
+  const temp = splitMulti(o.temp);
+  const riceNoodle = staple.filter((s) => s === "飯" || s === "麵");
+
+  const tags = [...splitMulti(o.cuisine)];
+  if (o.healthy === "是") tags.push("健康餐");
+  // 飯麵標籤：只有 1 到 2 種主食時才顯示；只有「其他」不顯示
+  if (staple.length > 0 && staple.length < 3 && riceNoodle.length) tags.push(riceNoodle.join("・"));
+
+  const warns = [];
+  if (o.dine_in === "否" && o.takeout !== "否") warns.push("僅外帶");
+  if (temp.includes("冷食")) warns.push(temp.includes("熱食") ? "有冷食" : "冷食");
+  // 只收現金：信用卡與 LINE Pay 都明確為「否」才顯示
+  if (o.pay_card === "否" && o.pay_linepay === "否") warns.push("只收現金");
+
+  const pMin = parseInt(o.price_min, 10), pMax = parseInt(o.price_max, 10);
+  let price = "";
+  if (Number.isFinite(pMin) && Number.isFinite(pMax)) price = pMin === pMax ? `主餐 ${pMin} 元` : `主餐 ${pMin}–${pMax} 元`;
+  else if (Number.isFinite(pMin)) price = `主餐 ${pMin} 元起`;
+
+  return {
+    key: clean(o.id) || "row" + index,
+    name: clean(o.name), lat, lng,
+    recommended: parseFloat(o.recommend) === 3,
+    tags, warns, price,
+    reason: o.reason && o.reason !== "待補" ? o.reason : "",
+    signature: clean(o.signature),
+    phone: phoneDigits(o.phone),
+    line: safeUrl(o.order_line),
+    web: safeUrl(o.order_web),
+    mapsUrl: safeUrl(o.maps_url) ||
+      "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(clean(o.name)),
+    dineIn: o.dine_in,
+    minSpend: clean(o.dine_in_min_spend),
+    priceNote: clean(o.price_note),
+    pay: { "現金": o.pay_cash, "信用卡": o.pay_card, "LINE Pay": o.pay_linepay }
+  };
 }
 
-async function initMap() {
-  const { Map, InfoWindow } = await google.maps.importLibrary("maps");
-  const { AdvancedMarkerElement } = await google.maps.importLibrary("marker");
+/* ======================================================
+   狀態
+   ====================================================== */
+let shops = [];
+let origin = { ...STATION, isUser: false };
+let activeKey = null;
+let map = null;
+const markers = new Map();   // key -> { marker, pin }
+const cards = new Map();     // key -> 卡片按鈕
 
-  const map = new Map($("map"), {
-    center: CENTER, zoom: ZOOM,
-    mapId: "DEMO_MAP_ID",           // 示範用地圖 ID，標記需要它
-    mapTypeControl: false, streetViewControl: false, fullscreenControl: false
+let favorites = new Set();
+try { favorites = new Set(JSON.parse(localStorage.getItem("lunchmap-fav") || "[]")); } catch (e) {}
+function saveFavorites() {
+  try { localStorage.setItem("lunchmap-fav", JSON.stringify([...favorites])); } catch (e) {}
+}
+
+function distanceText(s) {
+  const m = walkMin(distanceM(origin, s));
+  return origin.isUser ? `距你步行 ${m} 分鐘` : `${STATION.name}步行 ${m} 分鐘`;
+}
+
+/* 推薦的排前面，再依距離 */
+function sortShops() {
+  shops.sort((a, b) => (b.recommended - a.recommended) || (distanceM(origin, a) - distanceM(origin, b)));
+}
+
+/* ======================================================
+   清單
+   ====================================================== */
+function renderList() {
+  sortShops();
+  const list = $("list");
+  list.replaceChildren();
+  cards.clear();
+  $("subtitle").textContent = `南京復興站周邊 · ${shops.length} 家店`;
+  $("countText").textContent = `${shops.length} 家 · 推薦的排前面`;
+
+  for (const s of shops) {
+    const li = el("li");
+    const card = el("button", "card");
+    card.type = "button";
+    if (s.key === activeKey) card.classList.add("is-active");
+
+    const row1 = el("div", "row1");
+    row1.append(el("span", "name", s.name));
+    if (s.recommended) row1.append(el("span", "badge", "推薦"));
+    card.append(row1);
+
+    card.append(el("span", "meta", [distanceText(s), s.price].filter(Boolean).join(" · ")));
+
+    if (s.tags.length || s.warns.length) {
+      const tags = el("div", "tags");
+      s.tags.forEach((t) => tags.append(el("span", "tag", t)));
+      s.warns.forEach((t) => tags.append(el("span", "tag warn", t)));
+      card.append(tags);
+    }
+
+    card.addEventListener("click", () => selectShop(s.key, { from: "list" }));
+    cards.set(s.key, card);
+    li.append(card);
+    list.append(li);
+  }
+}
+
+/* ======================================================
+   選取：清單 ↔ 地圖 連動
+   ====================================================== */
+function selectShop(key, { from }) {
+  activeKey = key;
+  const s = shops.find((x) => x.key === key);
+  if (!s) return;
+
+  cards.forEach((c, k) => c.classList.toggle("is-active", k === key));
+  markers.forEach(({ pin, marker }, k) => {
+    pin.classList.toggle("is-active", k === key);
+    marker.zIndex = k === key ? 999 : null;
   });
 
-  let shops = HARDCODED_SHOPS;
+  // 點清單 → 地圖移到這家
+  if (map) map.panTo({ lat: s.lat, lng: s.lng });
+
+  const wide = window.matchMedia("(min-width: 900px)").matches;
+  if (from === "map" && wide) {
+    // 桌機點標記 → 清單捲到對應的卡片並標示
+    cards.get(key)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  } else {
+    openSheet(s);
+  }
+}
+
+/* ======================================================
+   店家詳情
+   ====================================================== */
+let lastFocus = null;
+
+function openSheet(s) {
+  lastFocus = document.activeElement;
+  const sheet = $("sheet");
+  sheet.replaceChildren();
+
+  const top = el("div", "sheet-top");
+  top.append(el("span", "handle"));
+  const close = el("button", "close");
+  close.type = "button";
+  close.setAttribute("aria-label", "關閉");
+  close.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  close.addEventListener("click", closeSheet);
+  top.append(close);
+  sheet.append(top);
+
+  // 第一眼
+  const head = el("div");
+  head.style.cssText = "display:flex;flex-direction:column;gap:10px";
+  const hr = el("div", "head-row");
+  const h = el("h2", "sheet-name", s.name);
+  h.id = "sheetName";
+  hr.append(h);
+  if (s.recommended) hr.append(el("span", "badge", "推薦"));
+  head.append(hr, el("span", "meta", [distanceText(s), s.price].filter(Boolean).join(" · ")));
+  if (s.tags.length || s.warns.length) {
+    const tags = el("div", "tags");
+    s.tags.forEach((t) => tags.append(el("span", "tag", t)));
+    s.warns.forEach((t) => tags.append(el("span", "tag warn", t)));
+    head.append(tags);
+  }
+  sheet.append(head);
+
+  // 收錄理由、推薦餐點
+  if (s.reason || s.signature) {
+    const box = el("div", "box");
+    if (s.reason) { const d = el("div"); d.append(el("span", "label", "收錄理由"), el("p", "text", s.reason)); box.append(d); }
+    if (s.signature) { const d = el("div"); d.append(el("span", "label", "推薦餐點"), el("p", "dish", s.signature)); box.append(d); }
+    sheet.append(box);
+  }
+
+  // 按鈕：LINE → 網頁 → 電話，第一個有的當主按鈕
+  const actions = el("div", "actions");
+  const links = [];
+  if (s.line) links.push({ href: s.line, text: "LINE 預訂", ext: true });
+  if (s.web) links.push({ href: s.web, text: "預訂／點餐網頁", ext: true });
+  if (s.phone) links.push({ href: "tel:" + s.phone, text: links.length ? "打電話" : "打電話預訂", sub: phoneDisplay(s.phone) });
+  links.forEach((l, i) => {
+    const a = el("a", "btn " + (i === 0 ? "primary" : "secondary"));
+    a.href = l.href;
+    if (l.ext) { a.target = "_blank"; a.rel = "noopener"; }
+    a.append(el("span", null, l.text));
+    if (l.sub) a.append(el("span", "sub", l.sub));
+    actions.append(a);
+  });
+  const g = el("a", "btn " + (links.length ? "secondary" : "primary"), "在 Google 地圖開啟");
+  g.href = s.mapsUrl; g.target = "_blank"; g.rel = "noopener";
+  actions.append(g);
+
+  const fav = el("button", "btn soft");
+  fav.type = "button";
+  const setFav = () => {
+    const on = favorites.has(s.key);
+    fav.textContent = on ? "已收藏" : "收藏";
+    fav.setAttribute("aria-pressed", on ? "true" : "false");
+  };
+  fav.addEventListener("click", () => {
+    favorites.has(s.key) ? favorites.delete(s.key) : favorites.add(s.key);
+    saveFavorites(); setFav();
+  });
+  setFav();
+  actions.append(fav);
+  sheet.append(actions);
+
+  // 低消、價格備註、付款
+  const info = el("div", "box");
+  if (s.dineIn === "是") {
+    let v = "未確認";
+    if (s.minSpend !== "") v = Number(s.minSpend) === 0 ? "沒有" : `每人 ${s.minSpend} 元`;
+    const r = el("div", "kv"); r.append(el("span", null, "內用低消"), el("span", null, v)); info.append(r);
+  }
+  if (s.priceNote) {
+    const r = el("div", "kv"); r.append(el("span", null, "價格備註"), el("span", null, s.priceNote)); info.append(r);
+  }
+  const pr = el("div", "kv");
+  const pays = el("span", "pays");
+  for (const [label, v] of Object.entries(s.pay)) {
+    if (v === "是") pays.append(el("span", "pay yes", label + " ✓"));
+    else if (v === "否") pays.append(el("span", "pay no", label + " ✕"));
+    else pays.append(el("span", "pay unknown", label + " ?"));
+  }
+  pr.append(el("span", null, "付款"), pays);
+  info.append(pr);
+  sheet.append(info);
+
+  document.body.classList.add("sheet-open");
+  sheet.scrollTop = 0;
+  close.focus();
+}
+
+function closeSheet() {
+  document.body.classList.remove("sheet-open");
+  if (lastFocus && lastFocus.focus) lastFocus.focus();
+}
+$("backdrop").addEventListener("click", closeSheet);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.body.classList.contains("sheet-open")) closeSheet();
+});
+
+/* ======================================================
+   手機：清單／地圖切換
+   ====================================================== */
+function showView(view) {
+  document.body.classList.toggle("show-map", view === "map");
+  $("btnList").setAttribute("aria-pressed", view === "list" ? "true" : "false");
+  $("btnMap").setAttribute("aria-pressed", view === "map" ? "true" : "false");
+}
+$("btnList").addEventListener("click", () => showView("list"));
+$("btnMap").addEventListener("click", () => showView("map"));
+
+/* ======================================================
+   用我的位置算距離（使用者按了才問）
+   ====================================================== */
+$("btnLocate").addEventListener("click", () => {
+  if (!navigator.geolocation) { showNotice("這個瀏覽器不支援定位，先用南京復興站計算距離。"); return; }
+  $("btnLocate").textContent = "定位中…";
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      origin = { lat: pos.coords.latitude, lng: pos.coords.longitude, isUser: true };
+      $("btnLocate").textContent = "已用你的位置";
+      renderList();
+    },
+    () => {
+      $("btnLocate").textContent = "用我的位置";
+      showNotice("沒有取得定位，先用南京復興站計算距離。");
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+});
+
+/* ======================================================
+   讀資料
+   ====================================================== */
+async function loadShops() {
+  let rows = SAMPLE_SHOPS;
   if (SHEET_CSV_URL) {
     try {
-      shops = await loadShopsFromSheet(SHEET_CSV_URL);
+      const res = await fetch(SHEET_CSV_URL);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      rows = rowsToObjects(parseCSV(await res.text()));
     } catch (err) {
       console.error(err);
       showNotice("讀不到試算表，先顯示 3 家範例店家。請檢查 SHEET_CSV_URL（" + err.message + "）");
     }
   }
-  $("subtitle").textContent = "南京復興站周邊 · " + shops.length + " 家店";
+  shops = rows.map(toShop).filter(Boolean);
+  renderList();
+}
 
-  const infoWindow = new InfoWindow();
-  shops.forEach((shop) => {
-    const marker = new AdvancedMarkerElement({
-      map, position: { lat: shop.lat, lng: shop.lng }, title: shop.name
-    });
-    marker.addListener("click", () => {
-      infoWindow.setContent(infoContent(shop));
-      infoWindow.open({ map, anchor: marker });
-    });
+/* ======================================================
+   地圖
+   ====================================================== */
+async function initMap() {
+  const { Map: GMap } = await google.maps.importLibrary("maps");
+  const { AdvancedMarkerElement } = await google.maps.importLibrary("marker");
+  map = new GMap($("map"), {
+    center: CENTER, zoom: ZOOM, mapId: "DEMO_MAP_ID",
+    mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false
+  });
+  await dataReady;
+  shops.forEach((s) => {
+    const pin = el("div", "pin" + (s.recommended ? " rec" : ""), s.recommended ? "推" : "");
+    const marker = new AdvancedMarkerElement({ map, position: { lat: s.lat, lng: s.lng }, title: s.name, content: pin });
+    marker.addListener("click", () => selectShop(s.key, { from: "map" }));
+    markers.set(s.key, { marker, pin });
   });
 }
 
-/* Key 錯誤或網域不在白名單時，Google 會呼叫這個函式 */
 window.gm_authFailure = () =>
-  showNotice("Google 地圖金鑰無法使用：請確認金鑰已貼上，並已允許這個網址使用。");
+  showNotice("Google 地圖金鑰無法使用：請確認金鑰已貼上，並已允許這個網址使用。清單仍可正常使用。");
 
 function loadMaps() {
   if (!MAPS_API_KEY || MAPS_API_KEY.startsWith("把你的")) {
-    showNotice("還沒設定金鑰：請把 Maps Demo Key 貼到 index.html 最上方的 MAPS_API_KEY。");
+    showNotice("還沒設定金鑰：請把 Maps 金鑰貼到 index.html 最上方的 MAPS_API_KEY。");
     return;
   }
   const s = document.createElement("script");
@@ -166,7 +609,9 @@ function loadMaps() {
   s.async = true;
   document.head.appendChild(s);
 }
+
 window.initMap = initMap;
+const dataReady = loadShops();
 loadMaps();
 </script>
 </body>
