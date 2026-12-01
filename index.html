@@ -106,6 +106,18 @@
   }
   #listScroll { flex: 1; min-height: 0; overflow-y: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   #listPane[data-state="full"] #listScroll { overflow-y: auto; }
+  /* 清單面板裡的店家詳情（手機）：和清單共用同一個面板 */
+  #detailScroll {
+    flex: 1; min-height: 0; overflow-y: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    padding: 4px 20px max(28px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px;
+  }
+  #listPane[data-state="full"] #detailScroll { overflow-y: auto; }
+  #listPane[data-mode="detail"] .panel-head, #listPane[data-mode="detail"] #listScroll { display: none; }
+  #listPane:not([data-mode="detail"]) #detailScroll { display: none; }
+  .back {
+    position: absolute; left: -10px; top: -8px; height: 44px; padding: 0 10px; border: none; background: none;
+    display: flex; align-items: center; gap: 2px; font-size: 15px; font-weight: 700; cursor: pointer;
+  }
 
   .cards { list-style: none; margin: 0; padding: 12px 16px 32px; display: flex; flex-direction: column; gap: 10px; }
 
@@ -253,7 +265,7 @@
 <!-- 找店 -->
 <section class="view" id="view-find" aria-label="找店" hidden>
   <div id="mapPane"><div id="map" aria-label="午餐地圖"></div></div>
-  <div id="listPane" data-state="half">
+  <div id="listPane" data-state="half" data-mode="list">
     <div class="panel-head">
       <button type="button" class="grab" id="grab" aria-label="展開或收合店家清單"><span class="handle"></span></button>
       <div class="find-bar">
@@ -262,6 +274,7 @@
       </div>
     </div>
     <div id="listScroll"><ul class="cards" id="list"></ul></div>
+    <div id="detailScroll" aria-live="polite"></div>
   </div>
 </section>
 
@@ -569,9 +582,10 @@ function selectShop(key, { from }) {
   setPinActive(key);
   if (map) map.panTo({ lat: s.lat, lng: s.lng });
 
-  const wide = isWide();
-  if (!wide && from === "list") listDrag.set("peek");
-  if (from === "map" && wide) {
+  if (!isWide()) {
+    // 手機：在同一個面板裡換成店家詳情
+    openPanelDetail(s, from);
+  } else if (from === "map") {
     // 電腦點標記 → 清單捲到對應的卡片並框起來
     cards.get(key)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   } else {
@@ -584,27 +598,16 @@ function selectShop(key, { from }) {
    ====================================================== */
 let lastFocus = null;
 
-function openSheet(s) {
-  lastFocus = document.activeElement;
-  const sheet = $("sheet");
-  sheet.replaceChildren();
-
-  const top = el("div", "sheet-top");
-  top.append(el("span", "handle"));
-  const close = el("button", "close");
-  close.type = "button";
-  close.setAttribute("aria-label", "關閉");
-  close.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-  close.addEventListener("click", closeSheet);
-  top.append(close);
+/* 把店家詳情的內容放進 box；topRow 是最上面那一列（把手、關閉或返回） */
+function fillDetail(box, s, topRow, withId) {
   const headWrap = el("div", "sheet-head");
-  headWrap.append(top);
+  headWrap.append(topRow);
 
   const head = el("div");
   head.style.cssText = "display:flex;flex-direction:column;gap:10px";
   const hr = el("div", "head-row");
   const h = el("h2", "sheet-name", s.name);
-  h.id = "sheetName";
+  if (withId) h.id = "sheetName";
   hr.append(h);
   if (s.recommended) hr.append(el("span", "badge", "推薦"));
   head.append(hr, el("span", "meta", [distanceText(s), s.price].filter(Boolean).join(" · ")));
@@ -615,13 +618,13 @@ function openSheet(s) {
     head.append(tags);
   }
   headWrap.append(head);
-  sheet.append(headWrap);
+  box.append(headWrap);
 
   if (s.reason || s.signature) {
-    const box = el("div", "box");
-    if (s.reason) { const d = el("div"); d.append(el("span", "label", "收錄理由"), el("p", "text", s.reason)); box.append(d); }
-    if (s.signature) { const d = el("div"); d.append(el("span", "label", "推薦餐點"), el("p", "dish", s.signature)); box.append(d); }
-    sheet.append(box);
+    const b = el("div", "box");
+    if (s.reason) { const d = el("div"); d.append(el("span", "label", "收錄理由"), el("p", "text", s.reason)); b.append(d); }
+    if (s.signature) { const d = el("div"); d.append(el("span", "label", "推薦餐點"), el("p", "dish", s.signature)); b.append(d); }
+    box.append(b);
   }
 
   // 按鈕：LINE → 網頁 → 電話，第一個有的當主按鈕
@@ -656,7 +659,7 @@ function openSheet(s) {
   });
   setFav();
   actions.append(fav);
-  sheet.append(actions);
+  box.append(actions);
 
   const info = el("div", "box");
   if (s.dineIn === "是") {
@@ -676,13 +679,73 @@ function openSheet(s) {
   }
   pr.append(el("span", null, "付款"), pays);
   info.append(pr);
-  sheet.append(info);
+  box.append(info);
+}
+
+/* 彈出式詳情：電腦版，以及收藏頁 */
+function openSheet(s) {
+  lastFocus = document.activeElement;
+  const sheet = $("sheet");
+  sheet.replaceChildren();
+  const top = el("div", "sheet-top");
+  top.append(el("span", "handle"));
+  const close = el("button", "close");
+  close.type = "button";
+  close.setAttribute("aria-label", "關閉");
+  close.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  close.addEventListener("click", closeSheet);
+  top.append(close);
+  fillDetail(sheet, s, top, true);
 
   document.body.classList.add("sheet-open");
   sheet.scrollTop = 0;
   detailDrag.set("half");
   close.focus({ preventScroll: true });
 }
+
+/* 手機找店頁：清單面板換成店家詳情，左上角「返回清單」 */
+let listMemory = null;
+function openPanelDetail(s, from) {
+  const pane = $("listPane");
+  if (pane.dataset.mode !== "detail") {
+    listMemory = { state: listDrag.state, scroll: $("listScroll").scrollTop, from };
+    history.pushState({ lunchDetail: true }, "");   // 讓手機的返回手勢回到清單
+  }
+  const box = $("detailScroll");
+  box.replaceChildren();
+  const top = el("div", "sheet-top");
+  const back = el("button", "back");
+  back.type = "button";
+  back.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+  back.append(document.createTextNode("返回清單"));
+  back.addEventListener("click", () => {
+    if (history.state && history.state.lunchDetail) history.back();
+    else closePanelDetail();
+  });
+  top.append(back, el("span", "handle"));
+  fillDetail(box, s, top, false);
+
+  pane.dataset.mode = "detail";
+  box.scrollTop = 0;
+  listDrag.set("half");
+  back.focus({ preventScroll: true });
+}
+
+function closePanelDetail() {
+  const pane = $("listPane");
+  if (pane.dataset.mode !== "detail") return;
+  pane.dataset.mode = "list";
+  const mem = listMemory || { state: "half", scroll: 0, from: "list" };
+  listMemory = null;
+  if (mem.from === "map") {
+    listDrag.set("peek");              // 從地圖點進來的：回到清單，但面板收低，地圖看得清楚
+  } else {
+    listDrag.set(mem.state);
+    if (mem.state === "full") $("listScroll").scrollTop = mem.scroll;
+  }
+  cards.get(activeKey)?.focus({ preventScroll: true });
+}
+window.addEventListener("popstate", closePanelDetail);
 
 function closeSheet() {
   if (!document.body.classList.contains("sheet-open")) return;
@@ -710,6 +773,7 @@ function route() {
     else a.removeAttribute("aria-current");
   });
   closeSheet();
+  closePanelDetail();
   if (currentView === "fav") renderFavorites();
   if (currentView === "find") requestAnimationFrame(() => listDrag.set(listDrag.state));
 }
@@ -724,6 +788,7 @@ const isWide = () => window.matchMedia("(min-width: 900px)").matches;
 
 function makeDraggable({ el: box, scroller, headSel, peekHeight }) {
   const api = { state: "half" };
+  const sc = () => (typeof scroller === "function" ? scroller() : scroller);
   const offsets = () => {
     const h = box.offsetHeight;
     return { full: 0, half: Math.round(h * 0.5), peek: Math.max(0, h - peekHeight()) };
@@ -733,7 +798,7 @@ function makeDraggable({ el: box, scroller, headSel, peekHeight }) {
     box.dataset.state = state;
     if (isWide()) { box.style.transform = ""; return; }
     box.style.transform = `translateY(${offsets()[state]}px)`;
-    if (state !== "full") scroller.scrollTop = 0;
+    if (state !== "full") sc().scrollTop = 0;
   };
 
   let drag = null;
@@ -749,7 +814,7 @@ function makeDraggable({ el: box, scroller, headSel, peekHeight }) {
       if (Math.abs(dy) < 6) return;
       const inHead = e.target.closest(headSel);
       // 還沒拉到頂：直接拖面板。拉到頂：內容已捲到最上面、往下拉才拖面板，其他時候是捲動內容
-      drag.active = !!inHead || api.state !== "full" || (dy > 0 && scroller.scrollTop <= 0);
+      drag.active = !!inHead || api.state !== "full" || (dy > 0 && sc().scrollTop <= 0);
       drag.decided = true;
       if (drag.active) box.classList.add("dragging");
     }
@@ -783,9 +848,13 @@ function makeDraggable({ el: box, scroller, headSel, peekHeight }) {
 /* 面板移動時，瀏覽器可能為了顯示被點的卡片而捲動整個找店頁，這裡把它固定住 */
 $("view-find").addEventListener("scroll", (e) => { e.currentTarget.scrollTop = 0; });
 
+const inDetail = () => $("listPane").dataset.mode === "detail";
 const listDrag = makeDraggable({
-  el: $("listPane"), scroller: $("listScroll"), headSel: ".panel-head",
-  peekHeight: () => 118
+  el: $("listPane"),
+  scroller: () => (inDetail() ? $("detailScroll") : $("listScroll")),
+  headSel: ".panel-head, .sheet-head",
+  // 收起時：清單只露出標題列；詳情保留店名、距離價格、標籤
+  peekHeight: () => inDetail() ? ($("detailScroll").querySelector(".sheet-head")?.offsetHeight || 120) + 30 : 118
 });
 const detailDrag = makeDraggable({
   el: $("sheet"), scroller: $("sheet"), headSel: ".sheet-head",
@@ -798,6 +867,7 @@ $("grab").addEventListener("click", () => {
   listDrag.set({ half: "full", full: "peek", peek: "half" }[listDrag.state]);
 });
 window.addEventListener("resize", () => {
+  if (isWide() && inDetail()) closePanelDetail();
   listDrag.set(listDrag.state);
   if (document.body.classList.contains("sheet-open")) detailDrag.set(detailDrag.state);
 });
