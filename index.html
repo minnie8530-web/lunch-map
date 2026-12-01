@@ -83,7 +83,7 @@
   .about-box p { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.7; color: var(--ink-2); }
 
   /* ---------- 找店：手機＝地圖鋪滿＋可拖動的清單面板；電腦＝左右並排 ---------- */
-  #view-find { position: relative; overflow: hidden; }
+  #view-find { position: relative; overflow: hidden; overflow: clip; }
   #mapPane { position: absolute; inset: 0; }
   #map { position: absolute; inset: 0; }
   #listPane {
@@ -166,19 +166,27 @@
     #listScroll { overflow-y: auto !important; }
   }
 
-  /* ---------- 店家詳情（底部抽屜） ---------- */
+  /* ---------- 店家詳情：手機＝可拖動的面板（不遮地圖）；電腦＝置中彈出 ---------- */
   #backdrop { position: fixed; inset: 0; background: rgba(26,26,26,.45); display: none; z-index: 20; }
   #sheet {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
-    max-height: 86vh; max-height: 86dvh; overflow-y: auto; overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch; margin: 0 auto; max-width: 520px;
-    background: #fff; border-radius: 28px 28px 0 0;
-    padding: 10px 20px max(28px, env(safe-area-inset-bottom));
+    height: calc(100vh - 72px); height: calc(100dvh - 72px);
+    overflow-y: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    margin: 0 auto; max-width: 520px;
+    background: #fff; border-radius: 28px 28px 0 0; box-shadow: 0 -4px 24px rgba(0,0,0,.18);
+    padding: 6px 20px max(28px, env(safe-area-inset-bottom));
     display: none; flex-direction: column; gap: 16px;
+    transition: transform .28s cubic-bezier(.2,.8,.2,1); will-change: transform;
   }
-  body.sheet-open #backdrop { display: block; }
+  #sheet[data-state="full"] { overflow-y: auto; }
+  #sheet.dragging { transition: none; }
   body.sheet-open #sheet { display: flex; }
-  .sheet-top { position: relative; height: 28px; display: flex; justify-content: center; align-items: center; touch-action: none; }
+  .sheet-head { display: flex; flex-direction: column; gap: 10px; touch-action: none; flex-shrink: 0; }
+  .sheet-top { position: relative; height: 28px; display: flex; justify-content: center; align-items: center; }
+  @media (min-width: 900px) {
+    body.sheet-open #backdrop { display: block; }
+    #sheet { height: auto; max-height: 86vh; max-height: 86dvh; overflow-y: auto !important; transform: none !important; box-shadow: none; }
+  }
   .handle { width: 40px; height: 5px; border-radius: 3px; background: #D6CFBF; }
   .close {
     position: absolute; right: -8px; top: -6px; width: 44px; height: 44px; border: none; background: none;
@@ -562,7 +570,7 @@ function selectShop(key, { from }) {
   if (map) map.panTo({ lat: s.lat, lng: s.lng });
 
   const wide = isWide();
-  if (!wide && from === "list") setPanel("peek");
+  if (!wide && from === "list") listDrag.set("peek");
   if (from === "map" && wide) {
     // 電腦點標記 → 清單捲到對應的卡片並框起來
     cards.get(key)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -589,7 +597,8 @@ function openSheet(s) {
   close.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   close.addEventListener("click", closeSheet);
   top.append(close);
-  sheet.append(top);
+  const headWrap = el("div", "sheet-head");
+  headWrap.append(top);
 
   const head = el("div");
   head.style.cssText = "display:flex;flex-direction:column;gap:10px";
@@ -605,7 +614,8 @@ function openSheet(s) {
     s.warns.forEach((t) => tags.append(el("span", "tag warn", t)));
     head.append(tags);
   }
-  sheet.append(head);
+  headWrap.append(head);
+  sheet.append(headWrap);
 
   if (s.reason || s.signature) {
     const box = el("div", "box");
@@ -670,34 +680,17 @@ function openSheet(s) {
 
   document.body.classList.add("sheet-open");
   sheet.scrollTop = 0;
-  close.focus();
+  detailDrag.set("half");
+  close.focus({ preventScroll: true });
 }
 
 function closeSheet() {
+  if (!document.body.classList.contains("sheet-open")) return;
   document.body.classList.remove("sheet-open");
-  if (lastFocus && lastFocus.focus) lastFocus.focus();
+  $("sheet").style.transform = "";
+  if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
 }
 $("backdrop").addEventListener("click", closeSheet);
-/* 詳情：在上方把手往下滑可關閉 */
-let sheetDrag = null;
-$("sheet").addEventListener("touchstart", (e) => {
-  if (e.target.closest(".sheet-top") || $("sheet").scrollTop <= 0) sheetDrag = { y0: e.touches[0].clientY, onTop: !!e.target.closest(".sheet-top") };
-}, { passive: true });
-$("sheet").addEventListener("touchmove", (e) => {
-  if (!sheetDrag) return;
-  const dy = e.touches[0].clientY - sheetDrag.y0;
-  if (dy > 0 && (sheetDrag.onTop || $("sheet").scrollTop <= 0)) {
-    e.preventDefault();
-    $("sheet").style.transform = `translateY(${dy}px)`;
-    sheetDrag.dy = dy;
-  } else if (!sheetDrag.onTop) { sheetDrag = null; }
-}, { passive: false });
-$("sheet").addEventListener("touchend", () => {
-  if (!sheetDrag) return;
-  $("sheet").style.transform = "";
-  if ((sheetDrag.dy || 0) > 90) closeSheet();
-  sheetDrag = null;
-});
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && document.body.classList.contains("sheet-open")) closeSheet();
 });
@@ -718,78 +711,96 @@ function route() {
   });
   closeSheet();
   if (currentView === "fav") renderFavorites();
-  if (currentView === "find") requestAnimationFrame(() => setPanel(panelState));
+  if (currentView === "find") requestAnimationFrame(() => listDrag.set(listDrag.state));
 }
 window.addEventListener("hashchange", route);
 
 /* ======================================================
-   手機：清單面板可上下拖動（像 Google 地圖）
-   三段：full 拉到頂、half 一半、peek 只露出標題
+   手機：可上下拖動的面板（像 Google 地圖）
+   三段：full 拉到頂、half 一半、peek 只露出標題列
+   用在「店家清單」和「店家詳情」
    ====================================================== */
-const panel = $("listPane");
-const listScroll = $("listScroll");
 const isWide = () => window.matchMedia("(min-width: 900px)").matches;
-let panelState = "half";
 
-function panelOffsets() {
-  const h = panel.offsetHeight;
-  return { full: 0, half: Math.round(h * 0.5), peek: Math.max(0, h - 118) };
+function makeDraggable({ el: box, scroller, headSel, peekHeight }) {
+  const api = { state: "half" };
+  const offsets = () => {
+    const h = box.offsetHeight;
+    return { full: 0, half: Math.round(h * 0.5), peek: Math.max(0, h - peekHeight()) };
+  };
+  api.set = (state) => {
+    api.state = state;
+    box.dataset.state = state;
+    if (isWide()) { box.style.transform = ""; return; }
+    box.style.transform = `translateY(${offsets()[state]}px)`;
+    if (state !== "full") scroller.scrollTop = 0;
+  };
+
+  let drag = null;
+  box.addEventListener("touchstart", (e) => {
+    if (isWide() || e.touches.length !== 1) return;
+    drag = { y0: e.touches[0].clientY, t0: Date.now(), start: offsets()[api.state], decided: false, active: false, last: offsets()[api.state] };
+  }, { passive: true });
+
+  box.addEventListener("touchmove", (e) => {
+    if (!drag) return;
+    const dy = e.touches[0].clientY - drag.y0;
+    if (!drag.decided) {
+      if (Math.abs(dy) < 6) return;
+      const inHead = e.target.closest(headSel);
+      // 還沒拉到頂：直接拖面板。拉到頂：內容已捲到最上面、往下拉才拖面板，其他時候是捲動內容
+      drag.active = !!inHead || api.state !== "full" || (dy > 0 && scroller.scrollTop <= 0);
+      drag.decided = true;
+      if (drag.active) box.classList.add("dragging");
+    }
+    if (!drag.active) return;
+    e.preventDefault();
+    const o = offsets();
+    const y = Math.min(o.peek, Math.max(o.full, drag.start + dy));
+    drag.last = y;
+    box.style.transform = `translateY(${y}px)`;
+  }, { passive: false });
+
+  const end = () => {
+    if (!drag) return;
+    if (drag.active) {
+      box.classList.remove("dragging");
+      const o = offsets();
+      const v = (drag.last - drag.start) / Math.max(1, Date.now() - drag.t0);
+      let target;
+      if (v < -0.5) target = drag.start > o.half ? "half" : "full";
+      else if (v > 0.5) target = drag.start < o.half ? "half" : "peek";
+      else target = ["full", "half", "peek"].reduce((a, b) => Math.abs(o[b] - drag.last) < Math.abs(o[a] - drag.last) ? b : a);
+      api.set(target);
+    }
+    drag = null;
+  };
+  box.addEventListener("touchend", end);
+  box.addEventListener("touchcancel", end);
+  return api;
 }
-function setPanel(state) {
-  panelState = state;
-  panel.dataset.state = state;
-  if (isWide()) { panel.style.transform = ""; return; }
-  panel.style.transform = `translateY(${panelOffsets()[state]}px)`;
-  if (state !== "full") listScroll.scrollTop = 0;
-}
 
-let drag = null;
-panel.addEventListener("touchstart", (e) => {
-  if (isWide() || e.touches.length !== 1) return;
-  drag = { y0: e.touches[0].clientY, t0: Date.now(), start: panelOffsets()[panelState], decided: false, active: false, last: 0 };
-}, { passive: true });
+/* 面板移動時，瀏覽器可能為了顯示被點的卡片而捲動整個找店頁，這裡把它固定住 */
+$("view-find").addEventListener("scroll", (e) => { e.currentTarget.scrollTop = 0; });
 
-panel.addEventListener("touchmove", (e) => {
-  if (!drag) return;
-  const dy = e.touches[0].clientY - drag.y0;
-  if (!drag.decided) {
-    if (Math.abs(dy) < 6) return;
-    const inHead = e.target.closest(".panel-head");
-    // 不在最上面時直接拖面板；在最上面時，只有清單已經捲到頂、往下拉才拖面板
-    drag.active = inHead || panelState !== "full" || (dy > 0 && listScroll.scrollTop <= 0);
-    drag.decided = true;
-    if (drag.active) panel.classList.add("dragging");
-  }
-  if (!drag.active) return;
-  e.preventDefault();
-  const o = panelOffsets();
-  const y = Math.min(o.peek, Math.max(o.full, drag.start + dy));
-  drag.last = y;
-  panel.style.transform = `translateY(${y}px)`;
-}, { passive: false });
-
-function endDrag() {
-  if (!drag) return;
-  if (drag.active) {
-    panel.classList.remove("dragging");
-    const o = panelOffsets();
-    const v = (drag.last - drag.start) / Math.max(1, Date.now() - drag.t0); // 每毫秒移動
-    let target;
-    if (v < -0.5) target = drag.start > o.half ? "half" : "full";        // 快速往上滑
-    else if (v > 0.5) target = drag.start < o.half ? "half" : "peek";    // 快速往下滑
-    else target = ["full", "half", "peek"].reduce((a, b) => Math.abs(o[b] - drag.last) < Math.abs(o[a] - drag.last) ? b : a);
-    setPanel(target);
-  }
-  drag = null;
-}
-panel.addEventListener("touchend", endDrag);
-panel.addEventListener("touchcancel", endDrag);
-
-/* 點把手：一半 → 全開 → 收起 → 一半 */
-$("grab").addEventListener("click", () => {
-  setPanel({ half: "full", full: "peek", peek: "half" }[panelState]);
+const listDrag = makeDraggable({
+  el: $("listPane"), scroller: $("listScroll"), headSel: ".panel-head",
+  peekHeight: () => 118
 });
-window.addEventListener("resize", () => setPanel(panelState));
+const detailDrag = makeDraggable({
+  el: $("sheet"), scroller: $("sheet"), headSel: ".sheet-head",
+  // 收起時保留：把手、店名、距離價格、標籤
+  peekHeight: () => (document.querySelector("#sheet .sheet-head")?.offsetHeight || 120) + 22
+});
+
+/* 點清單的把手：一半 → 全開 → 收起 → 一半 */
+$("grab").addEventListener("click", () => {
+  listDrag.set({ half: "full", full: "peek", peek: "half" }[listDrag.state]);
+});
+window.addEventListener("resize", () => {
+  listDrag.set(listDrag.state);
+  if (document.body.classList.contains("sheet-open")) detailDrag.set(detailDrag.state);
+});
 
 /* ======================================================
    用我的位置：重算距離，並在地圖上顯示你的位置
