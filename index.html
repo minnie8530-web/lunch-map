@@ -994,7 +994,8 @@ async function initMap() {
   PinEl = markerLib.PinElement;
   map = new GMap($("map"), {
     center: CENTER, zoom: ZOOM, mapId: "DEMO_MAP_ID",
-    mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false
+    mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false,
+    gestureHandling: "greedy"   // 手機單指就能移動地圖
   });
   await dataReady;
   shops.forEach((s) => {
