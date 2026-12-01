@@ -544,6 +544,7 @@ function setPinActive(key) {
     m.pin.borderColor = style.borderColor;
     m.pin.glyphColor = style.glyphColor;
     m.pin.scale = style.scale;
+    if (m.glyphEl) m.glyphEl.style.color = style.glyphColor;
     m.marker.zIndex = on ? 999 : null;
   });
 }
@@ -779,10 +780,13 @@ async function initMap() {
   await dataReady;
   shops.forEach((s) => {
     const base = s.recommended ? PIN.rec : PIN.normal;
-    const pin = new PinEl({ ...base, glyph: base.glyph || undefined });
+    // 「推」用粗體文字元素，才能控制字重
+    const glyphEl = base.glyph ? el("span", null, base.glyph) : null;
+    if (glyphEl) glyphEl.style.cssText = `font:700 14px "Noto Sans TC",sans-serif;color:${base.glyphColor}`;
+    const pin = new PinEl({ ...base, glyph: glyphEl || undefined });
     const marker = new AdvancedMarker({ map, position: { lat: s.lat, lng: s.lng }, title: s.name, content: pin.element });
     marker.addListener("click", () => selectShop(s.key, { from: "map" }));
-    markers.set(s.key, { marker, pin, base });
+    markers.set(s.key, { marker, pin, base, glyphEl });
   });
   if (activeKey) setPinActive(activeKey);
   showMe();
