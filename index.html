@@ -254,9 +254,13 @@
   }
   .btn.primary { background: var(--ink); color: #fff; }
   .btn.secondary { background: #fff; color: var(--ink); }
+  .btn.yellow { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
   .btn.soft { background: #fff; color: var(--ink); border-color: var(--line); }
   .btn.soft[aria-pressed="true"] { background: var(--yellow); border-color: var(--yellow); }
   .btn .sub { font-weight: 500; }
+  /* 「在 Google 地圖開啟」字比較多，給它比較寬的按鈕 */
+  .btn-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 10px; }
+  .btn-row .btn { padding: 6px 10px; text-align: center; white-space: nowrap; }
   .kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 16px; font-weight: 500; }
   .kv > span:first-child { color: var(--ink-2); flex-shrink: 0; }
   .pays { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
@@ -725,9 +729,15 @@ function fillDetail(box, s, topRow, withId) {
     if (l.sub) a.append(el("span", "sub", l.sub));
     actions.append(a);
   });
-  const g = el("a", "btn " + (links.length ? "secondary" : "primary"), "在 Google 地圖開啟");
+  // 同一行兩個按鈕：在 Google 地圖開啟（看評論、照片）＋步行導航（從目前位置帶路）
+  const mapRow = el("div", "btn-row");
+  const g = el("a", "btn yellow", "在 Google 地圖開啟");
   g.href = s.mapsUrl; g.target = "_blank"; g.rel = "noopener";
-  actions.append(g);
+  const nav = el("a", "btn primary", "步行導航");
+  nav.href = "https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=" + s.lat + "," + s.lng;
+  nav.target = "_blank"; nav.rel = "noopener";
+  mapRow.append(g, nav);
+  actions.append(mapRow);
 
   const fav = el("button", "btn soft");
   fav.type = "button";
