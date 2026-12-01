@@ -242,7 +242,8 @@
   #sheet[data-state="full"] { overflow-y: auto; }
   #sheet.dragging { transition: none; }
   body.sheet-open #sheet { display: flex; }
-  .sheet-head { display: flex; flex-direction: column; gap: 10px; touch-action: none; flex-shrink: 0; }
+  .sheet-head { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
+  #sheet .sheet-head { touch-action: none; }   /* 只有收藏頁的彈出資訊卡用拖動；找店頁靠整頁捲動 */
   .sheet-top { position: relative; height: 28px; display: flex; justify-content: center; align-items: center; }
   @media (min-width: 900px) {
     body.sheet-open #backdrop { display: block; }
@@ -1109,6 +1110,16 @@ async function loadShops() {
 /* ======================================================
    地圖
    ====================================================== */
+/* 地圖手勢：
+   手機（觸控）→ 單指就能移動地圖
+   電腦窄視窗（滑鼠）→ 滾輪用來捲動網頁、拉開清單；按住 Ctrl 再滾才縮放地圖
+   電腦寬螢幕 → 滾輪直接縮放地圖 */
+function mapGestures() {
+  const touch = window.matchMedia("(pointer: coarse)").matches;
+  return touch || isWide() ? "greedy" : "cooperative";
+}
+window.addEventListener("resize", () => { if (map) map.setOptions({ gestureHandling: mapGestures() }); });
+
 async function initMap() {
   const { Map: GMap } = await google.maps.importLibrary("maps");
   const markerLib = await google.maps.importLibrary("marker");
@@ -1117,7 +1128,7 @@ async function initMap() {
   map = new GMap($("map"), {
     center: CENTER, zoom: ZOOM, mapId: "DEMO_MAP_ID",
     mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false,
-    gestureHandling: "greedy"   // 手機單指就能移動地圖
+    gestureHandling: mapGestures()
   });
   await dataReady;
   shops.forEach((s) => {
