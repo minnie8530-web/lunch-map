@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<meta name="theme-color" content="#E0701A">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>午餐地圖｜南京復興</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,6 +18,7 @@
     --yellow: #FFD23F;
     --orange: #F7A24C;
     --radius: 28px;
+    --bar: #E0701A;   /* 頂部橘色：比主色深一點，白字才看得清楚 */
   }
   * { box-sizing: border-box; }
   /* 一般頁面讓整個網頁捲動，iPhone Safari 下方的網址列才會跟著縮小；
@@ -35,19 +37,18 @@
 
   /* ---------- 頂部：網站名稱；電腦版放導覽 ---------- */
   .topbar {
-    position: sticky; top: 0; z-index: 10; background: #fff;
+    position: sticky; top: 0; z-index: 10; background: var(--bar);
     padding: 12px 20px; padding-top: max(12px, env(safe-area-inset-top));
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    border-bottom: 1px solid var(--line);
   }
-  .brand { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; text-decoration: none; color: var(--ink); }
-  .brand i { width: 12px; height: 12px; border-radius: 999px; background: var(--orange); }
+  .brand { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 700; text-decoration: none; color: #fff; }
+  .brand i { width: 12px; height: 12px; border-radius: 999px; background: #fff; }
   .topnav { display: none; gap: 6px; }
   .topnav a {
     height: 40px; padding: 0 16px; border-radius: 999px; display: flex; align-items: center;
-    text-decoration: none; color: var(--ink); font-size: 15px; font-weight: 500;
+    text-decoration: none; color: #fff; font-size: 15px; font-weight: 500;
   }
-  .topnav a[aria-current="page"] { background: var(--ink); color: #fff; font-weight: 700; }
+  .topnav a[aria-current="page"] { background: #fff; color: var(--ink); font-weight: 700; }
 
   #notice {
     display: none; margin: 0; padding: 10px 20px; font-size: 14px; font-weight: 500;
@@ -190,8 +191,8 @@
 
   /* ---------- 側欄選單（手機） ---------- */
   .menu-btn {
-    width: 44px; height: 44px; flex-shrink: 0; border-radius: 999px; border: 2px solid var(--line); background: #fff;
-    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    width: 44px; height: 44px; flex-shrink: 0; border-radius: 999px; border: 2px solid rgba(255,255,255,.7);
+    background: rgba(255,255,255,.15); display: flex; align-items: center; justify-content: center; cursor: pointer;
   }
   #drawerBackdrop { position: fixed; inset: 0; background: rgba(26,26,26,.35); z-index: 39; display: none; }
   #drawer {
@@ -301,7 +302,7 @@
     <a href="#about" data-nav="about">關於</a>
   </nav>
   <button type="button" class="menu-btn" id="menuBtn" aria-label="開啟選單" aria-expanded="false" aria-controls="drawer">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
   </button>
 </header>
 <p id="notice" role="status"></p>
