@@ -889,19 +889,29 @@ function showMe() {
 $("btnLocate").addEventListener("click", () => {
   if (!navigator.geolocation) { showNotice("這個瀏覽器不支援定位，先用南京復興站計算距離。"); return; }
   $("btnLocate").textContent = "定位中…";
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      origin = { lat: pos.coords.latitude, lng: pos.coords.longitude, isUser: true };
-      $("btnLocate").textContent = "已用你的位置";
-      renderList();
-      showMe();
-    },
-    () => {
-      $("btnLocate").textContent = "用我的位置";
-      showNotice("沒有取得定位，先用南京復興站計算距離。");
-    },
-    { enableHighAccuracy: true, timeout: 10000 }
-  );
+
+  const ok = (pos) => {
+    origin = { lat: pos.coords.latitude, lng: pos.coords.longitude, isUser: true };
+    $("btnLocate").textContent = "已用你的位置";
+    $("notice").style.display = "none";
+    renderList();
+    showMe();
+  };
+  const fail = (err) => {
+    $("btnLocate").textContent = "用我的位置";
+    const why = {
+      1: "瀏覽器沒有允許這個網站使用位置。請到瀏覽器的網站設定，把這個網站的「位置」改成允許，再按一次。",
+      2: "手機目前抓不到位置。請確認手機的「定位／位置」功能已開啟，再按一次。",
+      3: "定位逾時。請確認手機的「定位／位置」功能已開啟，或到窗邊再試一次。"
+    }[err && err.code] || "沒有取得定位。";
+    showNotice(why + "（先用南京復興站計算距離）");
+  };
+
+  // 先用一般精度（Android 用網路定位比較快），失敗再用高精度試一次
+  navigator.geolocation.getCurrentPosition(ok, (err) => {
+    if (err && err.code === 1) return fail(err);   // 被拒絕就不用再試
+    navigator.geolocation.getCurrentPosition(ok, fail, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 120000 });
 });
 
 /* ======================================================
