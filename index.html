@@ -126,6 +126,18 @@
     width: 44px; height: 44px; flex-shrink: 0; border-radius: 999px; border: 2px solid var(--line); background: #fff;
     display: flex; align-items: center; justify-content: center; cursor: pointer;
   }
+  /* 收藏頁 */
+  .fav-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  #view-fav:has(.album) { background: var(--card); }
+  /* 卡冊：一排三張、直式小卡，像收集卡一樣 */
+  .cards.album { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .tile.album-card {
+    min-height: 170px; background: #fff; border: 2px solid var(--line); border-radius: 16px;
+    box-shadow: 0 2px 8px rgba(26,26,26,.06); justify-content: flex-start;
+  }
+  .tile.album-card .t-name { -webkit-line-clamp: 3; font-size: 15px; }
+  .tile.album-card .t-meta { margin-top: auto; }
+  @media (min-width: 700px) { .cards.album { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   /* 格狀顯示：一排三格的小方框 */
   .cards.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px 12px 32px; }
   .tile {
@@ -229,28 +241,23 @@
     #listScroll { overflow-y: auto !important; }
   }
 
-  /* ---------- 店家詳情：手機＝可拖動的面板（不遮地圖）；電腦＝置中彈出 ---------- */
-  #backdrop { position: fixed; inset: 0; background: rgba(26,26,26,.45); display: none; z-index: 20; }
+  /* ---------- 彈出式店家詳情（收藏頁、電腦版）：畫面中央的圓角小卡，四周留白、後面變灰 ---------- */
+  #backdrop { position: fixed; inset: 0; background: rgba(26,26,26,.5); display: none; z-index: 20; }
   #sheet {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
-    height: calc(100vh - 72px); height: calc(100dvh - 72px); height: calc(var(--app-h, 100dvh) - 72px);
-    overflow-y: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-    margin: 0 auto; max-width: 520px;
-    background: #fff; border-radius: 28px 28px 0 0; box-shadow: 0 -4px 24px rgba(0,0,0,.18);
-    padding: 6px 20px max(28px, env(safe-area-inset-bottom));
+    position: fixed; z-index: 21; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: calc(100% - 32px); max-width: 480px;
+    max-height: calc(100vh - 48px); max-height: calc(var(--app-h, 100dvh) - 48px);
+    overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    background: #fff; border-radius: 28px; box-shadow: 0 12px 40px rgba(0,0,0,.25);
+    padding: 14px 20px 24px;
     display: none; flex-direction: column; gap: 16px;
-    transition: transform .28s cubic-bezier(.2,.8,.2,1); will-change: transform;
   }
-  #sheet[data-state="full"] { overflow-y: auto; }
-  #sheet.dragging { transition: none; }
+  body.sheet-open #backdrop { display: block; }
   body.sheet-open #sheet { display: flex; }
   .sheet-head { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
-  #sheet .sheet-head { touch-action: none; }   /* 只有收藏頁的彈出資訊卡用拖動；找店頁靠整頁捲動 */
+  #sheet .sheet-top { height: 20px; }
+  #sheet .close { top: -10px; right: -12px; }
   .sheet-top { position: relative; height: 28px; display: flex; justify-content: center; align-items: center; }
-  @media (min-width: 900px) {
-    body.sheet-open #backdrop { display: block; }
-    #sheet { height: auto; max-height: 86vh; max-height: 86dvh; overflow-y: auto !important; transform: none !important; box-shadow: none; }
-  }
   .handle { width: 40px; height: 5px; border-radius: 3px; background: #D6CFBF; }
   .close {
     position: absolute; right: -8px; top: -6px; width: 44px; height: 44px; border: none; background: none;
@@ -353,7 +360,13 @@
 <!-- 收藏 -->
 <section class="view" id="view-fav" aria-label="收藏" hidden>
   <div class="page">
-    <h1>收藏</h1>
+    <div class="fav-head">
+      <div>
+        <h1>收藏</h1>
+        <span class="small" id="favCount"></span>
+      </div>
+      <button type="button" class="view-toggle" id="btnFavLayout" aria-label="切換成卡冊顯示" aria-pressed="false"></button>
+    </div>
     <ul class="cards" id="favList" style="padding: 0"></ul>
   </div>
 </section>
@@ -630,12 +643,24 @@ let layout = "list";
 try { layout = localStorage.getItem("lunchmap-layout") === "grid" ? "grid" : "list"; } catch (e) {}
 const ICON_GRID = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.2" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>';
 const ICON_LIST = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="#1A1A1A"/><circle cx="4.5" cy="12" r="1.2" fill="#1A1A1A"/><circle cx="4.5" cy="18" r="1.2" fill="#1A1A1A"/></svg>';
-function updateLayoutButton() {
-  const b = $("btnLayout");
-  b.innerHTML = layout === "grid" ? ICON_LIST : ICON_GRID;
-  b.setAttribute("aria-label", layout === "grid" ? "切換成清單顯示" : "切換成格狀顯示");
-  b.setAttribute("aria-pressed", layout === "grid" ? "true" : "false");
+function setToggle(b, isGrid, gridName) {
+  b.innerHTML = isGrid ? ICON_LIST : ICON_GRID;
+  b.setAttribute("aria-label", isGrid ? "切換成清單顯示" : "切換成" + gridName + "顯示");
+  b.setAttribute("aria-pressed", isGrid ? "true" : "false");
 }
+function updateLayoutButton() { setToggle($("btnLayout"), layout === "grid", "格狀"); }
+
+/* 收藏頁：清單或卡冊，另外記住 */
+let favLayout = "list";
+try { favLayout = localStorage.getItem("lunchmap-fav-layout") === "album" ? "album" : "list"; } catch (e) {}
+function updateFavButton() { setToggle($("btnFavLayout"), favLayout === "album", "卡冊"); }
+$("btnFavLayout").addEventListener("click", () => {
+  favLayout = favLayout === "album" ? "list" : "album";
+  try { localStorage.setItem("lunchmap-fav-layout", favLayout); } catch (e) {}
+  updateFavButton();
+  renderFavorites();
+});
+updateFavButton();
 $("btnLayout").addEventListener("click", () => {
   layout = layout === "grid" ? "list" : "grid";
   try { localStorage.setItem("lunchmap-layout", layout); } catch (e) {}
@@ -664,12 +689,24 @@ function renderFavorites() {
   const list = $("favList");
   list.replaceChildren();
   const favShops = shops.filter((s) => favorites.has(s.key));
+  const album = favLayout === "album" && favShops.length > 0;
+  list.classList.toggle("album", album);
+  $("btnFavLayout").hidden = !favShops.length;
+  $("favCount").textContent = favShops.length ? `${favShops.length} 家` : "";
   if (!favShops.length) {
-    const li = el("li", "empty", "還沒有收藏。看到喜歡的店，在店家詳情點「收藏」。");
+    const li = el("li", "empty", "還沒有收藏。看到喜歡的店，在店家資訊點愛心。");
     list.append(li);
     return;
   }
-  favShops.forEach((s) => list.append(makeCard(s, () => openSheet(s)).li));
+  favShops.forEach((s) => {
+    if (album) {
+      const { li, card } = makeTile(s, () => openSheet(s));
+      card.classList.add("album-card");
+      list.append(li);
+    } else {
+      list.append(makeCard(s, () => openSheet(s)).li);
+    }
+  });
 }
 
 /* ======================================================
@@ -808,13 +845,12 @@ function fillDetail(box, s, topRow, withId) {
   box.append(info);
 }
 
-/* 彈出式詳情：電腦版，以及收藏頁 */
+/* 彈出式詳情（畫面中央的小卡）：電腦版，以及收藏頁 */
 function openSheet(s) {
   lastFocus = document.activeElement;
   const sheet = $("sheet");
   sheet.replaceChildren();
   const top = el("div", "sheet-top");
-  top.append(el("span", "handle"));
   const close = el("button", "close");
   close.type = "button";
   close.setAttribute("aria-label", "關閉");
@@ -825,7 +861,6 @@ function openSheet(s) {
 
   document.body.classList.add("sheet-open");
   sheet.scrollTop = 0;
-  detailDrag.set("half");
   close.focus({ preventScroll: true });
 }
 
@@ -1027,17 +1062,10 @@ function setTopH() {
 }
 setTopH();
 
-const detailDrag = makeDraggable({
-  el: $("sheet"), scroller: $("sheet"), headSel: ".sheet-head",
-  // 收起時保留：把手、店名、距離價格、標籤
-  peekHeight: () => (document.querySelector("#sheet .sheet-head")?.offsetHeight || 120) + 22
-});
-
 window.addEventListener("resize", () => {
   if (isWide() && inDetail()) closePanelDetail();
   setTopH();
   document.body.classList.toggle("lock", currentView === "find" && isWide());
-  if (document.body.classList.contains("sheet-open")) detailDrag.set(detailDrag.state);
 });
 
 /* ======================================================
