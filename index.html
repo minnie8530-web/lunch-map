@@ -110,6 +110,27 @@
     height: 44px; padding: 0 14px; border: 2px solid var(--line); border-radius: 999px; background: #fff;
     font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap;
   }
+  .bar-tools { display: flex; align-items: center; gap: 8px; }
+  .view-toggle {
+    width: 44px; height: 44px; flex-shrink: 0; border-radius: 999px; border: 2px solid var(--line); background: #fff;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  /* 格狀顯示：一排三格的小方框 */
+  .cards.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px 12px 32px; }
+  .tile {
+    width: 100%; height: 100%; text-align: left; cursor: pointer;
+    background: var(--card); border: 2px solid transparent; border-radius: 18px;
+    padding: 10px 10px 12px; display: flex; flex-direction: column; gap: 5px;
+  }
+  .tile.is-active { border-color: var(--ink); }
+  .tile:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .tile .t-name {
+    font-size: 14px; font-weight: 700; line-height: 1.35;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .tile .t-meta { font-size: 12px; font-weight: 500; color: var(--ink-2); line-height: 1.4; }
+  .tile .t-badge { align-self: flex-start; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 8px; background: var(--orange); }
+  .tile .t-warn { align-self: flex-start; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 8px; background: var(--yellow); }
   #listScroll { flex: 1; min-height: 0; overflow-y: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   #listPane[data-state="full"] #listScroll { overflow-y: auto; }
   /* 清單面板裡的店家詳情（手機）：和清單共用同一個面板 */
@@ -288,7 +309,10 @@
       <button type="button" class="grab" id="grab" aria-label="展開或收合店家清單"><span class="handle"></span></button>
       <div class="find-bar">
         <span class="count" id="countText"></span>
-        <button type="button" class="locate" id="btnLocate">用我的位置</button>
+        <div class="bar-tools">
+          <button type="button" class="view-toggle" id="btnLayout" aria-label="切換成格狀顯示" aria-pressed="false"></button>
+          <button type="button" class="locate" id="btnLocate">用我的位置</button>
+        </div>
       </div>
     </div>
     <div id="listScroll"><ul class="cards" id="list"></ul></div>
@@ -554,14 +578,52 @@ function makeCard(s, onClick) {
   return { li, card };
 }
 
+/* 格狀小方框：推薦、店名、分鐘與價格、要注意的提示 */
+function makeTile(s, onClick) {
+  const li = el("li");
+  const card = el("button", "tile");
+  card.type = "button";
+  if (s.recommended) card.append(el("span", "t-badge", "推薦"));
+  card.append(el("span", "t-name", s.name));
+  const min = walkMin(distanceM(origin, s));
+  const pr = s.price.replace("主餐 ", "");
+  card.append(el("span", "t-meta", `步行 ${min} 分` + (pr ? `\n${pr}` : "")));
+  card.lastChild.style.whiteSpace = "pre-line";
+  s.warns.forEach((w) => card.append(el("span", "t-warn", w)));
+  card.addEventListener("click", onClick);
+  li.append(card);
+  return { li, card };
+}
+
+/* 清單或格狀，記住使用者的選擇 */
+let layout = "list";
+try { layout = localStorage.getItem("lunchmap-layout") === "grid" ? "grid" : "list"; } catch (e) {}
+const ICON_GRID = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.2" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>';
+const ICON_LIST = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="#1A1A1A"/><circle cx="4.5" cy="12" r="1.2" fill="#1A1A1A"/><circle cx="4.5" cy="18" r="1.2" fill="#1A1A1A"/></svg>';
+function updateLayoutButton() {
+  const b = $("btnLayout");
+  b.innerHTML = layout === "grid" ? ICON_LIST : ICON_GRID;
+  b.setAttribute("aria-label", layout === "grid" ? "切換成清單顯示" : "切換成格狀顯示");
+  b.setAttribute("aria-pressed", layout === "grid" ? "true" : "false");
+}
+$("btnLayout").addEventListener("click", () => {
+  layout = layout === "grid" ? "list" : "grid";
+  try { localStorage.setItem("lunchmap-layout", layout); } catch (e) {}
+  updateLayoutButton();
+  renderList();
+});
+updateLayoutButton();
+
 function renderList() {
   sortShops();
   const list = $("list");
   list.replaceChildren();
+  list.classList.toggle("grid", layout === "grid");
   cards.clear();
   $("countText").textContent = `${shops.length} 家`;
   for (const s of shops) {
-    const { li, card } = makeCard(s, () => selectShop(s.key, { from: "list" }));
+    const make = layout === "grid" ? makeTile : makeCard;
+    const { li, card } = make(s, () => selectShop(s.key, { from: "list" }));
     if (s.key === activeKey) card.classList.add("is-active");
     cards.set(s.key, card);
     list.append(li);
