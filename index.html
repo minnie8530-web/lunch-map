@@ -19,7 +19,11 @@
     --radius: 28px;
   }
   * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
+  /* 一般頁面讓整個網頁捲動，iPhone Safari 下方的網址列才會跟著縮小；
+     找店頁（地圖）固定一個畫面高，用面板操作 */
+  html { margin: 0; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; }
+  body.lock { height: 100vh; height: 100dvh; overflow: hidden; }
   body {
     font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
     color: var(--ink); background: var(--bg);
@@ -30,6 +34,7 @@
 
   /* ---------- 頂部：網站名稱；電腦版放導覽 ---------- */
   .topbar {
+    position: sticky; top: 0; z-index: 10; background: #fff;
     padding: 12px 20px; padding-top: max(12px, env(safe-area-inset-top));
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
     border-bottom: 1px solid var(--line);
@@ -49,7 +54,7 @@
   }
 
   /* ---------- 頁面 ---------- */
-  .view { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .view { flex: 1 0 auto; }
   .page { max-width: 720px; margin: 0 auto; padding: 28px 20px 40px; display: flex; flex-direction: column; gap: 24px; }
   .page h1 { margin: 0; font-size: 34px; font-weight: 700; line-height: 1.25; }
   .lead { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.6; color: var(--ink-2); }
@@ -83,7 +88,7 @@
   .about-box p { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.7; color: var(--ink-2); }
 
   /* ---------- 找店：手機＝地圖鋪滿＋可拖動的清單面板；電腦＝左右並排 ---------- */
-  #view-find { position: relative; overflow: hidden; overflow: clip; }
+  #view-find { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; overflow: clip; }
   #mapPane { position: absolute; inset: 0; }
   #map { position: absolute; inset: 0; }
   #listPane {
@@ -152,6 +157,7 @@
 
   /* ---------- 底部導覽（手機） ---------- */
   .bottomnav {
+    position: sticky; bottom: 0; z-index: 10;
     display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
     border-top: 1px solid var(--line); background: #fff;
     padding-bottom: env(safe-area-inset-bottom);
@@ -768,6 +774,8 @@ function route() {
   const v = location.hash.replace("#", "");
   currentView = VIEWS.includes(v) ? v : "home";
   VIEWS.forEach((name) => { $("view-" + name).hidden = name !== currentView; });
+  document.body.classList.toggle("lock", currentView === "find");
+  window.scrollTo(0, 0);
   document.querySelectorAll("[data-nav]").forEach((a) => {
     if (a.dataset.nav === currentView) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
